@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Profile of Coffee in Uganda — Interactive Botanical &amp; Agricultural Atlas</title>
+  <!-- Editorial Typography: Fraunces (Display Serif) & Plus Jakarta Sans (Body/Tabular) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,800;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & ARCHIVAL BOTANICAL PALETTE
+       ========================================================================== */
+    :root {
+      --parchment-bg: #f4efe4;
+      --parchment-card: #fbf8f1;
+      --parchment-deep: #eae2d0;
+      --parchment-tint: #e2d7c1;
+      --espresso-ink: #2c241b;
+      --espresso-muted: #5a4d3f;
+      --espresso-border: #3c3226;
+      --espresso-hairline: rgba(60, 50, 38, 0.25);
+
+      --forest-olive: #435c38;
+      --highland-moss: #6c8452;
+      --sage-mist: #d8e0ce;
+      --cherry-crimson: #b53b2b;
+      --cherry-soft: #f5dfdc;
+      --bean-amber: #c47c34;
+      --gold-ochre: #d4a359;
+      --gold-soft: #f5ebd6;
+
+      --font-display: 'Fraunces', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --shadow-card: 0 8px 24px -6px rgba(44, 36, 27, 0.12), 0 2px 6px rgba(44, 36, 27, 0.06);
+      --shadow-hover: 0 14px 32px -8px rgba(44, 36, 27, 0.2), 0 4px 10px rgba(44, 36, 27, 0.08);
+      --transition-smooth: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--parchment-bg);
+      color: var(--espresso-ink);
+      font-family: var(--font-body);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Subtle archival paper grain texture via CSS radial noise */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      background-image: radial-gradient(rgba(44, 36, 27, 0.035) 1px, transparent 0);
+      background-size: 18px 18px;
+    }
+
+    /* ==========================================================================
+       2. DOUBLE-LINE ARCHITECTURAL FRAME & BOTANICAL CORNERS
+       ========================================================================== */
+    .atlas-shell {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .atlas-shell.is-locked {
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .arch-frame-outer {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      border: 1.5px solid var(--espresso-border);
+      background: linear-gradient(165deg, var(--parchment-card) 0%, var(--parchment-bg) 52%, var(--parchment-deep) 100%);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .arch-frame-inner {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      border: 1px solid rgba(60, 50, 38, 0.55);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .atlas-shell:not(.is-locked) .arch-frame-inner {
+      overflow-y: auto;
+    }
+
+    /* Corner Botanical Flourishes */
+    .corner-ornament {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+      z-index: 20;
+      color: var(--forest-olive);
+    }
+    .corner-tl { top: 4px; left: 4px; }
+    .corner-tr { top: 4px; right: 4px; transform: scaleX(-1); }
+    .corner-bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+    .corner-br { bottom: 4px; right: 4px; transform: scale(-1, -1); }
+
+    /* ==========================================================================
+       3. VIEW STATE SYSTEM (NO LINEAR SLIDESHOW CONTROLS)
+       ========================================================================== */
+    .atlas-view {
+      display: none;
+      flex: 1;
+      width: 100%;
+      animation: viewFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .atlas-view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes viewFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       4. SHARED TYPOGRAPHY, BUTTONS & BADGES
+       ========================================================================== */
+    .display-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.06;
+      color: var(--espresso-ink);
+    }
+
+    .section-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--forest-olive);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--espresso-border);
+      background: var(--parchment-card);
+      color: var(--espresso-ink);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      box-shadow: 0 2px 6px rgba(44, 36, 27, 0.06);
+    }
+
+    .btn-back:hover, .btn-back:focus-visible {
+      background: var(--espresso-ink);
+      color: var(--parchment-card);
+      transform: translateX(-2px);
+      outline: none;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 30px;
+      border-radius: 999px;
+      border: 1.5px solid var(--espresso-ink);
+      background: var(--forest-olive);
+      color: #fcfaf5;
+      font-family: var(--font-body);
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      box-shadow: 0 10px 24px -6px rgba(67, 92, 56, 0.45);
+    }
+
+    .btn-primary:hover, .btn-primary:focus-visible {
+      background: var(--espresso-ink);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 28px -6px rgba(44, 36, 27, 0.35);
+      outline: 2px solid var(--gold-ochre);
+      outline-offset: 2px;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--parchment-deep);
+      border: 1px solid rgba(60, 50, 38, 0.28);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--espresso-ink);
+    }
+
+    /* ==========================================================================
+       5. LAYER 1: LOCKED COVER GATE (100VH, OVERFLOW HIDDEN)
+       ========================================================================== */
+    .cover-view {
+      height: 100%;
+      justify-content: center;
+      align-items: center;
+      padding: 20px 36px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cover-grid {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      align-items: center;
+      gap: 36px;
+      z-index: 5;
+    }
+
+    .cover-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 18px;
+    }
+
+    .cover-title {
+      font-size: clamp(2.1rem, 4.1vw, 3.6rem);
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+    }
+
+    .cover-title span {
+      display: block;
+      color: var(--forest-olive);
+      font-style: italic;
+      font-weight: 700;
+      text-transform: none;
+      font-size: 0.62em;
+      margin-bottom: 4px;
+    }
+
+    .cover-subtitle {
+      font-size: clamp(0.95rem, 1.2vw, 1.12rem);
+      line-height: 1.6;
+      color: var(--espresso-muted);
+      max-width: 540px;
+    }
+
+    .cover-metrics-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 4px 0;
+    }
+
+    .cover-stat {
+      background: rgba(251, 248, 241, 0.85);
+      border: 1px solid var(--espresso-hairline);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+    }
+
+    .cover-stat strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      color: var(--cherry-crimson);
+    }
+
+    .cover-stat span {
+      font-size: 0.74rem;
+      color: var(--espresso-muted);
+      font-weight: 600;
+    }
+
+    .cover-art-stage {
+      position: relative;
+      width: 100%;
+      max-height: 76vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cover-art-stage svg {
+      width: 100%;
+      max-width: 470px;
+      height: auto;
+      max-height: 72vh;
+      filter: drop-shadow(0 18px 28px rgba(44, 36, 27, 0.14));
+    }
+
+    /* ==========================================================================
+       6. LAYER 2: INTERACTIVE HUB (100VH, OVERFLOW HIDDEN)
+       ========================================================================== */
+    .hub-view {
+      height: 100%;
+      padding: 16px 28px 20px;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .hub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 24px;
+      z-index: 10;
+    }
+
+    .hub-title-block {
+      text-align: center;
+      flex: 1;
+    }
+
+    .hub-title-block h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+      color: var(--espresso-ink);
+    }
+
+    .hub-title-block p {
+      font-size: 0.8rem;
+      color: var(--espresso-muted);
+    }
+
+    /* Spatial 3-Column Hub Arena: Left Cards | Central Interactive Map | Right Cards */
+    .hub-arena {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(250px, 1fr) minmax(320px, 1.25fr) minmax(250px, 1fr);
+      gap: 18px;
+      align-items: center;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      min-height: 0;
+    }
+
+    .hub-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      height: 100%;
+      max-height: 540px;
+    }
+
+    .gateway-card {
+      flex: 1;
+      background: var(--parchment-card);
+      border: 1px solid rgba(60, 50, 38, 0.35);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+      transition: var(--transition-smooth);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .gateway-card::after {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(60, 50, 38, 0.12);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    .gateway-card:hover, .gateway-card:focus-visible {
+      transform: translateY(-3px);
+      border-color: var(--forest-olive);
+      box-shadow: var(--shadow-hover);
+      background: #fffdf8;
+      outline: none;
+    }
+
+    .gateway-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .gateway-num {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--cherry-crimson);
+    }
+
+    .gateway-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--sage-mist);
+      color: var(--forest-olive);
+    }
+
+    .gateway-card h3 {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      line-height: 1.25;
+      color: var(--espresso-ink);
+      margin-bottom: 6px;
+    }
+
+    .gateway-card p {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--espresso-muted);
+    }
+
+    .gateway-cta {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--forest-olive);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Central Hub Interactive Uganda Map Stage */
+    .hub-map-stage {
+      height: 100%;
+      max-height: 550px;
+      background: radial-gradient(circle at center, #fcf9f2 0%, var(--parchment-deep) 100%);
+      border: 1px solid rgba(60, 50, 38, 0.3);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      box-shadow: inset 0 0 24px rgba(44, 36, 27, 0.05);
+    }
+
+    .hub-map-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--espresso-muted);
+    }
+
+    .map-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.72rem;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    .hub-svg-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      position: relative;
+    }
+
+    .hub-svg-wrap svg {
+      width: 100%;
+      height: 100%;
+      max-height: 365px;
+    }
+
+    .uganda-region {
+      cursor: pointer;
+      transition: fill 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+    }
+
+    .uganda-region:hover, .uganda-region.selected {
+      filter: brightness(1.08) drop-shadow(0 4px 8px rgba(44, 36, 27, 0.28));
+      stroke: var(--espresso-ink);
+      stroke-width: 2.2;
+    }
+
+    .region-readout {
+      background: var(--parchment-card);
+      border: 1px solid var(--espresso-hairline);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.76rem;
+    }
+
+    .region-readout strong {
+      font-family: var(--font-display);
+      color: var(--espresso-ink);
+      font-size: 0.86rem;
+    }
+
+    /* ==========================================================================
+       7. LAYER 3+: DEEP-DIVE MODULE VIEWS
+       ========================================================================== */
+    .module-view {
+      padding: 20px 34px 36px;
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      gap: 22px;
+    }
+
+    .module-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--espresso-hairline);
+    }
+
+    .module-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .module-heading h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+      color: var(--espresso-ink);
+    }
+
+    .panel-card {
+      background: var(--parchment-card);
+      border: 1px solid rgba(60, 50, 38, 0.28);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      color: var(--espresso-ink);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Segmented Controls / Filter Tabs */
+    .segmented-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--parchment-deep);
+      padding: 5px;
+      border-radius: 999px;
+      border: 1px solid var(--espresso-hairline);
+    }
+
+    .seg-btn {
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--espresso-muted);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .seg-btn.active {
+      background: var(--espresso-ink);
+      color: var(--parchment-card);
+      box-shadow: 0 2px 8px rgba(44, 36, 27, 0.2);
+    }
+
+    /* MODULE 01 STYLES */
+    .timeline-track {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .era-node {
+      background: var(--parchment-bg);
+      border: 1.5px solid var(--espresso-hairline);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      cursor: pointer;
+      text-align: left;
+      transition: var(--transition-smooth);
+    }
+
+    .era-node.active, .era-node:hover {
+      border-color: var(--cherry-crimson);
+      background: #fffdf8;
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card);
+    }
+
+    .era-year {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cherry-crimson);
+      margin-bottom: 4px;
+    }
+
+    .era-node h4 {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      color: var(--espresso-ink);
+    }
+
+    .dossier-box {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 20px;
+      background: linear-gradient(135deg, #fffdf9 0%, var(--parchment-deep) 100%);
+      border: 1px solid rgba(60, 50, 38, 0.28);
+      border-radius: var(--radius-md);
+      padding: 20px;
+    }
+
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .kpi-tile {
+      background: var(--parchment-card);
+      border: 1.5px solid var(--espresso-hairline);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      text-align: left;
+    }
+
+    .kpi-tile.active, .kpi-tile:hover {
+      border-color: var(--forest-olive);
+      background: #fffdf8;
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-big {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--forest-olive);
+      line-height: 1.1;
+    }
+
+    /* MODULE 02 STYLES: ROBUSTA VS ARABICA COMPARATOR */
+    .species-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .species-grid.single-focus {
+      grid-template-columns: 1fr;
+    }
+
+    .species-card {
+      background: var(--parchment-card);
+      border: 1.5px solid rgba(60, 50, 38, 0.3);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .species-card.hidden-focus {
+      display: none;
+    }
+
+    .spec-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--espresso-hairline);
+      padding-bottom: 12px;
+    }
+
+    .spec-header h3 {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+    }
+
+    .spec-latin {
+      font-style: italic;
+      font-size: 0.86rem;
+      color: var(--espresso-muted);
+    }
+
+    .agronomy-table {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .agro-cell {
+      background: var(--parchment-bg);
+      border: 1px solid var(--espresso-hairline);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .agro-cell span {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--espresso-muted);
+    }
+
+    .agro-cell strong {
+      font-size: 0.92rem;
+      color: var(--espresso-ink);
+    }
+
+    .sensory-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .sensory-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    /* MODULE 03 STYLES: SUSTAINABLE CULTIVATION & SHADE SIMULATOR */
+    .practice-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .flip-card {
+      perspective: 1000px;
+      height: 210px;
+      cursor: pointer;
+    }
+
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flip-card.flipped .flip-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      border: 1px solid rgba(60, 50, 38, 0.3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-card);
+    }
+
+    .flip-front {
+      background: var(--parchment-card);
+    }
+
+    .flip-back {
+      background: var(--forest-olive);
+      color: #fcfaf5;
+      transform: rotateY(180deg);
+    }
+
+    .canopy-simulator {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    /* MODULE 04 STYLES: CLIMATE CHALLENGES (2002 VS +2°C) */
+    .climate-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+    }
+
+    .thermal-maps-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stress-bar-wrap {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: var(--parchment-deep);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--espresso-hairline);
+      margin-top: 4px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    /* ==========================================================================
+       8. RESPONSIVE ADAPTATIONS (TABLET & MOBILE)
+       ========================================================================== */
+    @media (max-width: 1024px) {
+      .atlas-shell.is-locked {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+      .cover-grid {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+      .cover-copy {
+        align-items: center;
+      }
+      .hub-arena {
+        grid-template-columns: 1fr;
+        max-height: none;
+      }
+      .hub-col {
+        max-height: none;
+      }
+      .timeline-track, .kpi-grid-4, .practice-cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .species-grid, .dossier-box, .canopy-simulator, .climate-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .atlas-shell { padding: 6px; }
+      .module-view { padding: 14px 16px 28px; }
+      .timeline-track, .kpi-grid-4, .practice-cards-grid, .agronomy-table {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="atlasShell" class="atlas-shell is-locked">
+    <div class="arch-frame-outer">
+      <div class="arch-frame-inner">
+
+        <!-- Four Custom SVG Botanical Corner Flourishes -->
+        <svg class="corner-ornament corner-tl" viewBox="0 0 60 60" fill="none" aria-hidden="true">
+          <path d="M4 56V18C4 10.268 10.268 4 18 4H56" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12 36C12 22 22 12 36 12" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/>
+          <path d="M14 22C19 15 27 14 31 16C28 21 21 24 14 22Z" fill="#6c8452" opacity="0.8"/>
+          <circle cx="15" cy="15" r="3.2" fill="#b53b2b"/>
+          <circle cx="21" cy="11" r="2.4" fill="#c47c34"/>
+        </svg>
+        <svg class="corner-ornament corner-tr" viewBox="0 0 60 60" fill="none" aria-hidden="true">
+          <path d="M4 56V18C4 10.268 10.268 4 18 4H56" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12 36C12 22 22 12 36 12" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/>
+          <path d="M14 22C19 15 27 14 31 16C28 21 21 24 14 22Z" fill="#6c8452" opacity="0.8"/>
+          <circle cx="15" cy="15" r="3.2" fill="#b53b2b"/>
+          <circle cx="21" cy="11" r="2.4" fill="#c47c34"/>
+        </svg>
+        <svg class="corner-ornament corner-bl" viewBox="0 0 60 60" fill="none" aria-hidden="true">
+          <path d="M4 56V18C4 10.268 10.268 4 18 4H56" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12 36C12 22 22 12 36 12" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/>
+          <path d="M14 22C19 15 27 14 31 16C28 21 21 24 14 22Z" fill="#6c8452" opacity="0.8"/>
+          <circle cx="15" cy="15" r="3.2" fill="#b53b2b"/>
+          <circle cx="21" cy="11" r="2.4" fill="#c47c34"/>
+        </svg>
+        <svg class="corner-ornament corner-br" viewBox="0 0 60 60" fill="none" aria-hidden="true">
+          <path d="M4 56V18C4 10.268 10.268 4 18 4H56" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12 36C12 22 22 12 36 12" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/>
+          <path d="M14 22C19 15 27 14 31 16C28 21 21 24 14 22Z" fill="#6c8452" opacity="0.8"/>
+          <circle cx="15" cy="15" r="3.2" fill="#b53b2b"/>
+          <circle cx="21" cy="11" r="2.4" fill="#c47c34"/>
+        </svg>
+
+        <!-- ====================================================================
+             LAYER 1: LOCKED COVER GATE (100VH, OVERFLOW HIDDEN)
+             ==================================================================== -->
+        <section id="view-cover" class="atlas-view cover-view active" aria-label="Atlas Cover">
+          <div class="cover-grid">
+            <div class="cover-copy">
+              <div class="pill-badge">
+                <span>🌍 Equatorial Coffee Belt (23°N – 20°S)</span>
+                <span>•</span>
+                <span>Uganda Botanical &amp; Agricultural Atlas</span>
+              </div>
+
+              <h1 class="display-title cover-title">
+                <span>A Profile of Coffee in</span>
+                UGANDA
+              </h1>
+
+              <p class="cover-subtitle">
+                Ranking among the world’s top coffee origins and Africa’s premier Robusta exporter, Uganda is the native cradle of wild <em>Coffea canephora</em> around Lake Victoria and volcanic highland <em>Coffea arabica</em> along Mount Elgon and the Rwenzori range.
+              </p>
+
+              <div class="cover-metrics-strip">
+                <div class="cover-stat">
+                  <strong>8th Globally</strong>
+                  <span>World Coffee Rank (3.5% Share)</span>
+                </div>
+                <div class="cover-stat">
+                  <strong>1.7M–1.8M</strong>
+                  <span>Smallholder Households (17%)</span>
+                </div>
+                <div class="cover-stat">
+                  <strong>80% – 85%</strong>
+                  <span>Indigenous Robusta Share</span>
+                </div>
+              </div>
+
+              <button id="btnBeginExploration" class="btn-primary" type="button">
+                <span>Begin Exploration</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+
+            <!-- Custom Layered Botanical & Equatorial Latitude SVG Centerpiece -->
+            <div class="cover-art-stage">
+              <svg viewBox="0 0 460 460" role="img" aria-label="Botanical illustration of Ugandan Coffea branch with crimson cherries, green leaves, roasted beans, and equatorial Coffee Belt rings">
+                <defs>
+                  <radialGradient id="parchmentHalo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#fffdf8"/>
+                    <stop offset="68%" stop-color="#eae2d0"/>
+                    <stop offset="100%" stop-color="#d8ccb4" stop-opacity="0.35"/>
+                  </radialGradient>
+                  <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#6c8452"/>
+                    <stop offset="100%" stop-color="#3a5230"/>
+                  </linearGradient>
+                  <radialGradient id="cherryRed" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stop-color="#e36452"/>
+                    <stop offset="55%" stop-color="#b53b2b"/>
+                    <stop offset="100%" stop-color="#751d13"/>
+                  </radialGradient>
+                  <radialGradient id="cherryGold" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stop-color="#f2cb7e"/>
+                    <stop offset="65%" stop-color="#c47c34"/>
+                    <stop offset="100%" stop-color="#874f19"/>
+                  </radialGradient>
+                </defs>
+
+                <!-- Background Astrolabe & Latitude Rings -->
+                <circle cx="230" cy="230" r="205" fill="url(#parchmentHalo)" stroke="#3c3226" stroke-width="1.2"/>
+                <circle cx="230" cy="230" r="186" fill="none" stroke="#6c8452" stroke-width="1" stroke-dasharray="4 4"/>
+                <circle cx="230" cy="230" r="146" fill="none" stroke="#c47c34" stroke-width="0.9" opacity="0.6"/>
+
+                <!-- Equatorial Coffee Belt Band -->
+                <path d="M35 195 H425 M35 265 H425" stroke="#b53b2b" stroke-width="1" stroke-dasharray="5 4" opacity="0.55"/>
+                <line x1="25" y1="230" x2="435" y2="230" stroke="#2c241b" stroke-width="1.2" opacity="0.45"/>
+                <text x="230" y="188" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5a4d3f" letter-spacing="2">TROPIC OF CANCER • 23.5°N COFFEE BELT</text>
+                <text x="230" y="225" text-anchor="middle" font-size="9" font-weight="800" fill="#b53b2b" letter-spacing="2.2">0° EQUATOR • LAKE VICTORIA BASIN</text>
+                <text x="230" y="278" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5a4d3f" letter-spacing="2">TROPIC OF CAPRICORN • 23.5°S</text>
+
+                <!-- Silhouette of Uganda in Center Emblem -->
+                <path d="M214 148 L244 143 L266 156 L276 184 L268 214 L254 232 L236 244 L204 252 L188 238 L194 212 L185 190 L198 164 Z"
+                      fill="#d4a359" fill-opacity="0.28" stroke="#435c38" stroke-width="1.8"/>
+
+                <!-- Main Woody Coffea Branch -->
+                <path d="M84 352 C145 312, 210 250, 355 112" stroke="#5c4028" stroke-width="7.5" stroke-linecap="round" fill="none"/>
+                <path d="M168 286 C152 242, 130 212, 102 184" stroke="#5c4028" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+                <path d="M242 224 C278 234, 314 252, 348 274" stroke="#5c4028" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+
+                <!-- Botanical Glossy Leaves -->
+                <g fill="url(#leafGrad)" stroke="#2c241b" stroke-width="1.1">
+                  <!-- Upper Left Leaf -->
+                  <path d="M150 255 C105 225, 82 175, 105 130 C145 148, 174 195, 150 255 Z"/>
+                  <!-- Top Center Leaf -->
+                  <path d="M236 196 C215 142, 232 92, 275 68 C295 108, 282 162, 236 196 Z"/>
+                  <!-- Right Upper Leaf -->
+                  <path d="M308 158 C345 122, 392 118, 418 145 C395 178, 352 184, 308 158 Z"/>
+                  <!-- Lower Right Leaf -->
+                  <path d="M276 238 C322 232, 368 254, 385 294 C344 308, 298 285, 276 238 Z"/>
+                  <!-- Lower Left Leaf -->
+                  <path d="M148 302 C108 304, 72 332, 62 372 C102 376, 138 348, 148 302 Z"/>
+                </g>
+                <!-- Leaf Midribs -->
+                <path d="M148 250 C128 205, 114 168, 107 136 M238 192 C246 146, 258 106, 273 74 M312 156 C348 145, 382 142, 412 145"
+                      stroke="#dce5d2" stroke-width="1.2" fill="none" opacity="0.75"/>
+
+                <!-- Ripe Coffee Cherry Clusters -->
+                <g>
+                  <circle cx="186" cy="268" r="14" fill="url(#cherryRed)" stroke="#2c241b" stroke-width="1"/>
+                  <circle cx="208" cy="256" r="15" fill="url(#cherryRed)" stroke="#2c241b" stroke-width="1"/>
+                  <circle cx="198" cy="284" r="13" fill="url(#cherryGold)" stroke="#2c241b" stroke-width="1"/>
+
+                  <circle cx="268" cy="202" r="15" fill="url(#cherryRed)" stroke="#2c241b" stroke-width="1"/>
+                  <circle cx="290" cy="192" r="14" fill="url(#cherryGold)" stroke="#2c241b" stroke-width="1"/>
+                  <circle cx="282" cy="218" r="13.5" fill="url(#cherryRed)" stroke="#2c241b" stroke-width="1"/>
+
+                  <circle cx="328" cy="138" r="12.5" fill="url(#cherryRed)" stroke="#2c241b" stroke-width="1"/>
+                  <circle cx="346" cy="126" r="11.5" fill="url(#cherryGold)" stroke="#2c241b" stroke-width="1"/>
+                </g>
+
+                <!-- Cross-Sectioned Roasted Coffee Beans Emblem (Bottom Right) -->
+                <g transform="translate(215, 345)">
+                  <ellipse cx="0" cy="0" rx="22" ry="15" transform="rotate(-22)" fill="#4a301d" stroke="#2c241b" stroke-width="1.3"/>
+                  <path d="M-15 6 C-4 -2, 4 2, 15 -6" stroke="#e8dcc5" stroke-width="1.8" fill="none"/>
+                  <ellipse cx="38" cy="10" rx="20" ry="14" transform="rotate(18)" fill="#6b4426" stroke="#2c241b" stroke-width="1.3"/>
+                  <path d="M24 5 C34 12, 42 8, 52 15" stroke="#e8dcc5" stroke-width="1.8" fill="none"/>
+                </g>
+
+                <!-- Compass Cardinal Ticks -->
+                <text x="230" y="39" text-anchor="middle" font-family="Fraunces, serif" font-size="13" font-weight="800" fill="#2c241b">N</text>
+                <text x="230" y="432" text-anchor="middle" font-family="Fraunces, serif" font-size="13" font-weight="800" fill="#2c241b">S</text>
+                <text x="38" y="234" text-anchor="middle" font-family="Fraunces, serif" font-size="13" font-weight="800" fill="#2c241b">W</text>
+                <text x="422" y="234" text-anchor="middle" font-family="Fraunces, serif" font-size="13" font-weight="800" fill="#2c241b">E</text>
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             LAYER 2: INTERACTIVE HUB (100VH, OVERFLOW HIDDEN)
+             ==================================================================== -->
+        <section id="view-hub" class="atlas-view hub-view" aria-label="Interactive Regional & Thematic Hub">
+          <header class="hub-header">
+            <button id="btnBackToCover" class="btn-back" type="button">
+              <span>← Back to Cover</span>
+            </button>
+            <div class="hub-title-block">
+              <h2>Uganda Coffee Terroir &amp; Thematic Atlas</h2>
+              <p>Click any regional zone on the Uganda map to inspect terroir, or select a numbered dossier (`01–04`)</p>
+            </div>
+            <div class="pill-badge" aria-label="2026 Sector Update">
+              <span>🌱 2026 Record: 8.8M Bags</span>
+            </div>
+          </header>
+
+          <div class="hub-arena">
+            <!-- Left Gateway Column: Modules 01 & 02 -->
+            <div class="hub-col">
+              <button class="gateway-card" data-open-module="mod-01" type="button">
+                <div>
+                  <div class="gateway-top">
+                    <span class="gateway-num">01</span>
+                    <span class="gateway-tag">History &amp; Economy</span>
+                  </div>
+                  <h3>Origins, History &amp; National Economy</h3>
+                  <p>From indigenous Lake Victoria Robusta to 1962 Independence and 2026’s 1.8M smallholder households.</p>
+                </div>
+                <span class="gateway-cta">Explore Historical Atlas →</span>
+              </button>
+
+              <button class="gateway-card" data-open-module="mod-02" type="button">
+                <div>
+                  <div class="gateway-top">
+                    <span class="gateway-num">02</span>
+                    <span class="gateway-tag">Botany &amp; Sensory</span>
+                  </div>
+                  <h3>Robusta vs. Arabica Botanical Comparator</h3>
+                  <p>Compare <em>Coffea canephora</em> (700–1200m) and <em>Coffea arabica</em> (1500–2300m) morphology, yields, and cup notes.</p>
+                </div>
+                <span class="gateway-cta">Compare Species →</span>
+              </button>
+            </div>
+
+            <!-- Central Interactive Uganda Regional SVG Map -->
+            <div class="hub-map-stage">
+              <div class="hub-map-header">
+                <span>REPUBLIC OF UGANDA • GROWING REGIONS</span>
+                <div class="map-legend">
+                  <span><i class="legend-dot" style="background:#c47c34;"></i>Arabica Highland</span>
+                  <span><i class="legend-dot" style="background:#7a8f63;"></i>Robusta Basin</span>
+                </div>
+              </div>
+
+              <div class="hub-svg-wrap">
+                <svg id="ugandaHubMap" viewBox="0 0 420 390" role="img" aria-label="Interactive map of Uganda coffee growing regions">
+                  <!-- Compass Rose -->
+                  <g transform="translate(372, 42)" opacity="0.8">
+                    <circle cx="0" cy="0" r="18" fill="none" stroke="#3c3226" stroke-width="0.9"/>
+                    <polygon points="0,-16 3.5,-3.5 16,0 3.5,3.5 0,16 -3.5,3.5 -16,0 -3.5,-3.5" fill="#435c38"/>
+                    <text x="0" y="-20" text-anchor="middle" font-size="8" font-weight="800" fill="#2c241b">N</text>
+                  </g>
+
+                  <!-- Lake Victoria Basin Water Body (Bottom Right) -->
+                  <path id="reg-victoria" class="uganda-region" data-region="victoria"
+                        d="M212 282 C245 274, 295 270, 326 286 C336 312, 315 352, 272 360 C235 364, 208 340, 206 312 Z"
+                        fill="#a9c5c9" stroke="#3c3226" stroke-width="1.3"/>
+                  <text x="272" y="324" text-anchor="middle" font-size="9.5" font-weight="800" fill="#244247" pointer-events="none">LAKE VICTORIA</text>
+                  <text x="272" y="336" text-anchor="middle" font-size="7.5" font-weight="600" fill="#244247" pointer-events="none">Indigenous Cradle</text>
+
+                  <!-- North West Region (West Nile / Zombo / Arua / Nebbi) -->
+                  <path id="reg-northwest" class="uganda-region" data-region="northwest"
+                        d="M112 46 L176 42 L196 74 L182 118 L142 134 L104 126 L98 86 Z"
+                        fill="#b88446" stroke="#3c3226" stroke-width="1.4"/>
+                  <text x="142" y="82" text-anchor="middle" font-size="9" font-weight="800" fill="#fffdf8" pointer-events="none">NORTH WEST</text>
+                  <text x="142" y="94" text-anchor="middle" font-size="7.5" fill="#fffdf8" pointer-events="none">Zombo • Arua • Nebbi</text>
+
+                  <!-- Northern Robusta & Transition Belt -->
+                  <path id="reg-northern" class="uganda-region" data-region="central"
+                        d="M176 42 L288 46 L326 96 L306 148 L244 156 L182 118 L196 74 Z"
+                        fill="#8fa177" stroke="#3c3226" stroke-width="1.4"/>
+                  <text x="248" y="95" text-anchor="middle" font-size="8.5" font-weight="800" fill="#2c241b" pointer-events="none">NORTHERN / LIRA</text>
+                  <text x="248" y="107" text-anchor="middle" font-size="7.5" fill="#2c241b" pointer-events="none">Gulu • Oyam • Lira</text>
+
+                  <!-- Central Region (Kampala, Mukono, Luwero, Masaka) -->
+                  <path id="reg-central" class="uganda-region selected" data-region="central"
+                        d="M142 134 L182 118 L244 156 L292 178 L278 248 L212 282 L162 266 L146 212 Z"
+                        fill="#788f5e" stroke="#3c3226" stroke-width="1.5"/>
+                  <text x="216" y="205" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fffdf8" pointer-events="none">CENTRAL REGION</text>
+                  <text x="216" y="218" text-anchor="middle" font-size="7.5" fill="#fffdf8" pointer-events="none">Mukono • Luwero • Masaka</text>
+
+                  <!-- East Region (Mount Elgon / Kapchorwa / Mbale) -->
+                  <path id="reg-east" class="uganda-region" data-region="east"
+                        d="M306 148 L342 136 L362 184 L344 238 L292 248 L278 248 L292 178 Z"
+                        fill="#c47c34" stroke="#3c3226" stroke-width="1.4"/>
+                  <text x="326" y="188" text-anchor="middle" font-size="9" font-weight="800" fill="#fffdf8" pointer-events="none">EAST REGION</text>
+                  <text x="326" y="200" text-anchor="middle" font-size="7.5" fill="#fffdf8" pointer-events="none">Mt. Elgon • Mbale</text>
+
+                  <!-- South West Region (Rwenzori / Kasese / Bushenyi) -->
+                  <path id="reg-southwest" class="uganda-region" data-region="southwest"
+                        d="M104 126 L142 134 L146 212 L162 266 L132 308 L76 312 L64 264 L88 192 Z"
+                        fill="#a67238" stroke="#3c3226" stroke-width="1.4"/>
+                  <text x="112" y="238" text-anchor="middle" font-size="9" font-weight="800" fill="#fffdf8" pointer-events="none">SOUTH WEST</text>
+                  <text x="112" y="250" text-anchor="middle" font-size="7.5" fill="#fffdf8" pointer-events="none">Rwenzori • Kasese</text>
+
+                  <!-- District Pins -->
+                  <g fill="#2c241b" font-size="7" font-weight="700">
+                    <circle cx="242" cy="236" r="3" fill="#b53b2b"/><text x="247" y="239">Kampala</text>
+                    <circle cx="335" cy="174" r="3" fill="#b53b2b"/><text x="315" y="168">Kapchorwa</text>
+                    <circle cx="92" cy="222" r="3" fill="#b53b2b"/><text x="72" y="216">Kasese</text>
+                    <circle cx="122" cy="72" r="3" fill="#b53b2b"/><text x="108" y="66">Arua</text>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Live Regional Terroir Readout Bar -->
+              <div id="hubRegionReadout" class="region-readout" aria-live="polite">
+                <div>
+                  <strong id="readoutTitle">Central Region (Robusta Heartland)</strong>
+                  <div id="readoutDesc" style="color:var(--espresso-muted); margin-top:2px;">
+                    Districts: Mukono, Luwero, Mpigi, Masaka • Altitude: 1,000–1,200m • Native <em>Coffea canephora</em> belt.
+                  </div>
+                </div>
+                <span id="readoutBadge" class="pill-badge" style="background:var(--sage-mist); color:var(--forest-olive);">Robusta Zone</span>
+              </div>
+            </div>
+
+            <!-- Right Gateway Column: Modules 03 & 04 -->
+            <div class="hub-col">
+              <button class="gateway-card" data-open-module="mod-03" type="button">
+                <div>
+                  <div class="gateway-top">
+                    <span class="gateway-num">03</span>
+                    <span class="gateway-tag">Agroforestry &amp; Net-Zero</span>
+                  </div>
+                  <h3>Sustainable Cultivation &amp; Shade Canopy</h3>
+                  <p>Handpicking, natural sun-drying saving 140L water/cup, and interactive Shade vs. Sun Canopy simulator.</p>
+                </div>
+                <span class="gateway-cta">Launch Canopy Simulator →</span>
+              </button>
+
+              <button class="gateway-card" data-open-module="mod-04" type="button">
+                <div>
+                  <div class="gateway-top">
+                    <span class="gateway-num">04</span>
+                    <span class="gateway-tag">UNEP Climate Model</span>
+                  </div>
+                  <h3>Climate Projections: 2002 vs. +2°C</h3>
+                  <p>Spatial suitability shift under +2°C warming, 94% drought risk, and 57% erratic rainfall distribution.</p>
+                </div>
+                <span class="gateway-cta">Inspect Thermal Maps →</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             MODULE 01: ORIGINS, HISTORY & NATIONAL ECONOMY
+             ==================================================================== -->
+        <section id="view-mod-01" class="atlas-view module-view" aria-label="Module 01: Origins, History & National Economy">
+          <div class="module-topbar">
+            <button class="btn-back" data-back-hub type="button">← Back to Hub</button>
+            <div class="module-heading">
+              <span class="section-eyebrow">Module 01 • Historical &amp; Macroeconomic Dossier</span>
+              <h2>Origins, Colonial Cash Crop Era &amp; National Economy</h2>
+            </div>
+            <div class="pill-badge">Source: Uganda Coffee Development Authority (UCDA / MAAIF)</div>
+          </div>
+
+          <!-- Interactive Historical Timeline -->
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>Historical Trajectory of Ugandan Coffee (Click any milestone)</span>
+              <span style="font-size:0.78rem; font-weight:600; color:var(--espresso-muted);">4 Key Eras</span>
+            </div>
+
+            <div class="timeline-track" role="tablist">
+              <button class="era-node active" data-era="0" type="button">
+                <div class="era-year">Pre-1890s • Indigenous</div>
+                <h4>Wild Lake Victoria Robusta</h4>
+              </button>
+              <button class="era-node" data-era="1" type="button">
+                <div class="era-year">Late 1800s – Early 1900s</div>
+                <h4>British Cash Crop Introduction</h4>
+              </button>
+              <button class="era-node" data-era="2" type="button">
+                <div class="era-year">1962 • Independence</div>
+                <h4>Post-Independence Expansion</h4>
+              </button>
+              <button class="era-node" data-era="3" type="button">
+                <div class="era-year">1991 – 2026 • Modern Era</div>
+                <h4>Liberalization &amp; 8.8M Bag Peak</h4>
+              </button>
+            </div>
+
+            <div id="eraDossierBox" class="dossier-box">
+              <div>
+                <span id="eraTag" class="pill-badge" style="margin-bottom:8px; background:var(--gold-soft);">Indigenous Heritage</span>
+                <h3 id="eraTitle" style="font-family:var(--font-display); font-size:1.35rem; margin-bottom:8px;">Indigenous Robusta Coffee Around Lake Victoria</h3>
+                <p id="eraBody" style="font-size:0.92rem; line-height:1.65; color:var(--espresso-muted);">
+                  <em>Coffea canephora</em> (Robusta) grows naturally in Uganda’s tropical rainforests, especially in the humid crescent bordering Lake Victoria. Long before commercial export, Baganda and Ssese Island communities harvested wild forest coffee cherries for ceremonial hospitality, blood-brotherhood pacts, and chewing as a stimulant during long journeys.
+                </p>
+              </div>
+              <div style="background:var(--parchment-card); border:1px solid var(--espresso-hairline); border-radius:10px; padding:14px; display:flex; flex-direction:column; justify-content:center;">
+                <span style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:var(--forest-olive);">Key Botanical &amp; Archival Fact</span>
+                <p id="eraHighlight" style="font-family:var(--font-display); font-size:1.05rem; margin-top:6px; color:var(--espresso-ink);">
+                  Uganda is one of the few nations on Earth where Robusta is genuinely indigenous rather than introduced.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive National Economic Impact KPI Explorer -->
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>National Economic &amp; Livelihood Indicators (Click a metric to inspect)</span>
+            </div>
+
+            <div class="kpi-grid-4">
+              <button class="kpi-tile active" data-kpi="0" type="button">
+                <div class="kpi-big">68%</div>
+                <strong style="display:block; margin-top:4px; font-size:0.88rem;">Agricultural Workforce</strong>
+                <span style="font-size:0.76rem; color:var(--espresso-muted);">Of Uganda’s population employed in agriculture</span>
+              </button>
+              <button class="kpi-tile" data-kpi="1" type="button">
+                <div class="kpi-big" style="color:var(--cherry-crimson);">17%</div>
+                <strong style="display:block; margin-top:4px; font-size:0.88rem;">Coffee Households</strong>
+                <span style="font-size:0.76rem; color:var(--espresso-muted);">~1.7M–1.8M smallholder farming families</span>
+              </button>
+              <button class="kpi-tile" data-kpi="2" type="button">
+                <div class="kpi-big" style="color:var(--bean-amber);">3.5%</div>
+                <strong style="display:block; margin-top:4px; font-size:0.88rem;">Global Production</strong>
+                <span style="font-size:0.76rem; color:var(--espresso-muted);">5.7M bags (2022) rising to 8.8M bags (2025/26)</span>
+              </button>
+              <button class="kpi-tile" data-kpi="3" type="button">
+                <div class="kpi-big">85%</div>
+                <strong style="display:block; margin-top:4px; font-size:0.88rem;">Robusta Cultivation</strong>
+                <span style="font-size:0.76rem; color:var(--espresso-muted);">85% Robusta vs. 15% highland Arabica</span>
+              </button>
+            </div>
+
+            <div id="kpiDetailStrip" style="margin-top:16px; padding:14px 18px; background:var(--parchment-bg); border-radius:10px; border:1px solid var(--espresso-hairline); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+              <p id="kpiDetailText" style="font-size:0.9rem; color:var(--espresso-ink); max-width:820px;">
+                <strong>68% Agricultural Backbone:</strong> Agriculture forms the bedrock of Uganda’s rural economy, with coffee serving as the single largest foreign-exchange earner (surpassing $2.2 billion in 2025/26 export receipts).
+              </p>
+              <span id="kpiRatioTag" class="pill-badge" style="background:var(--sage-mist); color:var(--forest-olive);">Sector Backbone</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             MODULE 02: ROBUSTA VS. ARABICA BOTANICAL COMPARATOR
+             ==================================================================== -->
+        <section id="view-mod-02" class="atlas-view module-view" aria-label="Module 02: Robusta vs Arabica Botanical Comparator">
+          <div class="module-topbar">
+            <button class="btn-back" data-back-hub type="button">← Back to Hub</button>
+            <div class="module-heading">
+              <span class="section-eyebrow">Module 02 • Comparative Botanical &amp; Sensory Atlas</span>
+              <h2><em>Coffea canephora</em> (Robusta) vs. <em>Coffea arabica</em></h2>
+            </div>
+            <div class="segmented-bar" role="group" aria-label="Species View Filter">
+              <button class="seg-btn active" data-spec-mode="both" type="button">Side-by-Side Matrix</button>
+              <button class="seg-btn" data-spec-mode="robusta" type="button">Robusta Focus</button>
+              <button class="seg-btn" data-spec-mode="arabica" type="button">Arabica Focus</button>
+            </div>
+          </div>
+
+          <div id="speciesGrid" class="species-grid">
+            <!-- ROBUSTA SPECIMEN CARD -->
+            <article id="card-robusta" class="species-card">
+              <div class="spec-header">
+                <div>
+                  <span class="pill-badge" style="background:var(--sage-mist); color:var(--forest-olive); margin-bottom:6px;">85% of Ugandan Output • Lowland &amp; Basin</span>
+                  <h3>THE ROBUSTA COFFEE</h3>
+                  <div class="spec-latin">Coffea canephora — Native to Lake Victoria Rainforests</div>
+                </div>
+                <!-- Inline Botanical SVG: Robusta Branch -->
+                <svg width="86" height="86" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" r="46" fill="#eae2d0" stroke="#435c38" stroke-width="1.2"/>
+                  <path d="M18 78 Q50 52 82 22" stroke="#5c4028" stroke-width="4" fill="none"/>
+                  <ellipse cx="38" cy="36" rx="16" ry="8" transform="rotate(-35 38 36)" fill="#435c38"/>
+                  <ellipse cx="66" cy="58" rx="16" ry="8" transform="rotate(25 66 58)" fill="#6c8452"/>
+                  <circle cx="48" cy="52" r="7" fill="#b53b2b"/>
+                  <circle cx="59" cy="43" r="6.5" fill="#c47c34"/>
+                  <circle cx="56" cy="57" r="6" fill="#b53b2b"/>
+                </svg>
+              </div>
+
+              <div class="agronomy-table">
+                <div class="agro-cell">
+                  <span>Elevation (Above MSL)</span>
+                  <strong>700 – 1,200 m</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Ideal Temperature</span>
+                  <strong>24 – 29 °C</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Mature Plant Height</span>
+                  <strong>4.5 – 6.0 meters</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Sunlight &amp; Resilience</span>
+                  <strong>More Sunlight • Wilt Resistant</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Harvesting Seasons</span>
+                  <strong>August &amp; February (2×/yr)</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Soil Terroir</span>
+                  <strong>Sandy loam, fertile volcanic soil</strong>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:var(--parchment-bg); padding:12px; border-radius:10px; border:1px solid var(--espresso-hairline);">
+                <div>
+                  <span style="font-size:0.72rem; font-weight:800; color:var(--cherry-crimson); text-transform:uppercase;">Taste Profile</span>
+                  <div class="sensory-tags">
+                    <span class="sensory-pill" style="background:var(--cherry-soft); color:#7a2216;">Acidity</span>
+                    <span class="sensory-pill" style="background:var(--gold-soft); color:#6e4212;">Sweet</span>
+                    <span class="sensory-pill" style="background:var(--sage-mist); color:#2e4225;">Soft</span>
+                  </div>
+                </div>
+                <div>
+                  <span style="font-size:0.72rem; font-weight:800; color:var(--forest-olive); text-transform:uppercase;">Aroma Notes</span>
+                  <div class="sensory-tags">
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Floral</span>
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Fruity</span>
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Honey</span>
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Vanilla</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- ARABICA SPECIMEN CARD -->
+            <article id="card-arabica" class="species-card">
+              <div class="spec-header">
+                <div>
+                  <span class="pill-badge" style="background:var(--gold-soft); color:#7c4a12; margin-bottom:6px;">15% of Ugandan Output • Volcanic Highlands</span>
+                  <h3>THE ARABICA COFFEE</h3>
+                  <div class="spec-latin">Coffea arabica — Mt. Elgon, Rwenzori &amp; West Nile</div>
+                </div>
+                <!-- Inline Botanical SVG: Arabica Branch -->
+                <svg width="86" height="86" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" r="46" fill="#eae2d0" stroke="#c47c34" stroke-width="1.2"/>
+                  <path d="M20 26 Q52 50 82 76" stroke="#5c4028" stroke-width="3.8" fill="none"/>
+                  <ellipse cx="62" cy="34" rx="15" ry="7" transform="rotate(-25 62 34)" fill="#6c8452"/>
+                  <ellipse cx="36" cy="62" rx="15" ry="7" transform="rotate(30 36 62)" fill="#435c38"/>
+                  <circle cx="46" cy="46" r="6.5" fill="#b53b2b"/>
+                  <circle cx="58" cy="55" r="6.5" fill="#b53b2b"/>
+                  <circle cx="48" cy="58" r="5.8" fill="#d4a359"/>
+                </svg>
+              </div>
+
+              <div class="agronomy-table">
+                <div class="agro-cell">
+                  <span>Elevation (Above MSL)</span>
+                  <strong>1,500 – 2,300 m</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Ideal Temperature</span>
+                  <strong>15 – 24 °C (Cool Highland)</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Mature Plant Height</span>
+                  <strong>2.5 – 4.5 meters</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Sunlight &amp; Canopy</span>
+                  <strong>Requires Less Sunlight (Shade)</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Harvesting Seasons</span>
+                  <strong>April &amp; October (2×/yr)</strong>
+                </div>
+                <div class="agro-cell">
+                  <span>Soil Terroir</span>
+                  <strong>Sandy loam, fertile volcanic soil</strong>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:var(--parchment-bg); padding:12px; border-radius:10px; border:1px solid var(--espresso-hairline);">
+                <div>
+                  <span style="font-size:0.72rem; font-weight:800; color:var(--cherry-crimson); text-transform:uppercase;">Taste Profile</span>
+                  <div class="sensory-tags">
+                    <span class="sensory-pill" style="background:var(--cherry-soft); color:#7a2216;">Bitter</span>
+                    <span class="sensory-pill" style="background:var(--gold-soft); color:#6e4212;">Strong</span>
+                    <span class="sensory-pill" style="background:var(--parchment-deep); color:var(--espresso-ink);">Harsh</span>
+                  </div>
+                </div>
+                <div>
+                  <span style="font-size:0.72rem; font-weight:800; color:var(--forest-olive); text-transform:uppercase;">Aroma Notes</span>
+                  <div class="sensory-tags">
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Earthy</span>
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Woody</span>
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Spicy</span>
+                    <span class="sensory-pill" style="background:#fffdf8; border:1px solid var(--espresso-hairline);">Cocoa</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             MODULE 03: SUSTAINABLE CULTIVATION & SHADE AGROFORESTRY
+             ==================================================================== -->
+        <section id="view-mod-03" class="atlas-view module-view" aria-label="Module 03: Sustainable Cultivation & Agroforestry">
+          <div class="module-topbar">
+            <button class="btn-back" data-back-hub type="button">← Back to Hub</button>
+            <div class="module-heading">
+              <span class="section-eyebrow">Module 03 • Low-Input &amp; Net-Zero Coffee Practices</span>
+              <h2>Sustainable Cultivation &amp; Shade-Canopy Simulator</h2>
+            </div>
+            <div class="pill-badge">Up to 140L Water Saved per Cup via Natural Processing</div>
+          </div>
+
+          <!-- 4 Flippable Cultivation Practice Cards -->
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>Four Pillars of Ugandan Sustainable Coffee (Click any card to flip)</span>
+            </div>
+            <div class="practice-cards-grid">
+              <div class="flip-card" tabindex="0" role="button" aria-label="Handpicking practice card">
+                <div class="flip-card-inner">
+                  <div class="flip-face flip-front">
+                    <span class="pill-badge" style="align-self:flex-start;">01 • Selective Harvest</span>
+                    <div>
+                      <h4 style="font-family:var(--font-display); font-size:1.1rem; margin-bottom:6px;">Handpicking</h4>
+                      <p style="font-size:0.8rem; color:var(--espresso-muted);">Farmers selectively harvest only peak-ripe crimson cherries from each branch.</p>
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; color:var(--forest-olive);">Click to inspect impact ↻</span>
+                  </div>
+                  <div class="flip-face flip-back">
+                    <strong>Zero-Waste Quality</strong>
+                    <p style="font-size:0.82rem; line-height:1.5;">Leaving green cherries on the tree to ripen reduces post-harvest wastage, boosts cup sweetness, and protects branch nodes for the next harvest cycle.</p>
+                    <span style="font-size:0.72rem; opacity:0.85;">Tap to flip back ↺</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flip-card" tabindex="0" role="button" aria-label="Naturally Processed practice card">
+                <div class="flip-card-inner">
+                  <div class="flip-face flip-front">
+                    <span class="pill-badge" style="align-self:flex-start;">02 • Water Conservation</span>
+                    <div>
+                      <h4 style="font-family:var(--font-display); font-size:1.1rem; margin-bottom:6px;">Naturally Processed</h4>
+                      <p style="font-size:0.8rem; color:var(--espresso-muted);">Simple hand-pulping and solar drying on raised mats or clean tarpaulins.</p>
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; color:var(--forest-olive);">Click to inspect impact ↻</span>
+                  </div>
+                  <div class="flip-face flip-back">
+                    <strong>Saves 140L Water / Cup</strong>
+                    <p style="font-size:0.82rem; line-height:1.5;">Dry natural sun-processing eliminates heavy fermentation tanks, saving up to 140 liters of freshwater per cup while imparting rich fruity body.</p>
+                    <span style="font-size:0.72rem; opacity:0.85;">Tap to flip back ↺</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flip-card" tabindex="0" role="button" aria-label="Regenerative Farming practice card">
+                <div class="flip-card-inner">
+                  <div class="flip-face flip-front">
+                    <span class="pill-badge" style="align-self:flex-start;">03 • Soil &amp; Carbon</span>
+                    <div>
+                      <h4 style="font-family:var(--font-display); font-size:1.1rem; margin-bottom:6px;">Regenerative Farming</h4>
+                      <p style="font-size:0.8rem; color:var(--espresso-muted);">Intercropping coffee with bananas (matooke), beans, and nitrogen-fixing trees.</p>
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; color:var(--forest-olive);">Click to inspect impact ↻</span>
+                  </div>
+                  <div class="flip-face flip-back">
+                    <strong>Living Soil &amp; Net-Zero</strong>
+                    <p style="font-size:0.82rem; line-height:1.5;">Banana mulch retains soil moisture, suppresses weeds naturally without synthetic herbicides, and sequesters carbon across smallholder plots.</p>
+                    <span style="font-size:0.72rem; opacity:0.85;">Tap to flip back ↺</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flip-card" tabindex="0" role="button" aria-label="High Species Diversity practice card">
+                <div class="flip-card-inner">
+                  <div class="flip-face flip-front">
+                    <span class="pill-badge" style="align-self:flex-start;">04 • Genetic Resilience</span>
+                    <div>
+                      <h4 style="font-family:var(--font-display); font-size:1.1rem; margin-bottom:6px;">High Species Diversity</h4>
+                      <p style="font-size:0.8rem; color:var(--espresso-muted);">Protecting wild forest coffee gene pools against monoculture vulnerability.</p>
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; color:var(--forest-olive);">Click to inspect impact ↻</span>
+                  </div>
+                  <div class="flip-face flip-back">
+                    <strong>Guarding Against Disease</strong>
+                    <p style="font-size:0.82rem; line-height:1.5;">Low genetic diversity puts uniform plantations at risk of complete loss from Coffee Wilt Disease and climate shocks. Uganda’s wild gene bank is vital.</p>
+                    <span style="font-size:0.72rem; opacity:0.85;">Tap to flip back ↺</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Shade-Canopy Cross-Section Simulator -->
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>Agroforestry Canopy Spectrum Explorer</span>
+              <div class="segmented-bar" role="group" aria-label="Canopy Mode">
+                <button class="seg-btn active" data-canopy="shade" type="button">Shade Grown Coffee</button>
+                <button class="seg-btn" data-canopy="partial" type="button">Partially Shaded</button>
+                <button class="seg-btn" data-canopy="sun" type="button">Sun Grown Coffee</button>
+              </div>
+            </div>
+
+            <div class="canopy-simulator">
+              <!-- Live Dynamic Agroforestry SVG Cross-Section -->
+              <div style="background:var(--parchment-bg); border:1px solid var(--espresso-hairline); border-radius:12px; padding:12px;">
+                <svg id="canopySvg" viewBox="0 0 460 220" width="100%" role="img" aria-label="Agroforestry canopy cross section">
+                  <!-- Sky & Sun -->
+                  <rect x="0" y="0" width="460" height="175" fill="#f7f1e3" rx="8"/>
+                  <circle id="simSun" cx="400" cy="40" r="22" fill="#d4a359" opacity="0.55"/>
+                  <!-- Soil Horizon -->
+                  <rect x="0" y="175" width="460" height="45" fill="#5c4028" rx="4"/>
+                  <path d="M0 175 Q115 168 230 175 T460 175" stroke="#435c38" stroke-width="4" fill="none"/>
+
+                  <!-- Canopy Trees Group (Toggled by mode) -->
+                  <g id="canopyTrees">
+                    <!-- Tall Albizia / Ficus Shade Tree 1 -->
+                    <rect x="78" y="65" width="12" height="110" fill="#4a321d"/>
+                    <ellipse cx="84" cy="56" rx="68" ry="32" fill="#435c38"/>
+                    <ellipse cx="112" cy="64" rx="44" ry="22" fill="#6c8452"/>
+                    <!-- Tall Shade Tree 2 -->
+                    <rect id="tree2Trunk" x="288" y="60" width="13" height="115" fill="#4a321d"/>
+                    <ellipse id="tree2Crown1" cx="294" cy="52" rx="74" ry="34" fill="#435c38"/>
+                    <ellipse id="tree2Crown2" cx="262" cy="62" rx="46" ry="22" fill="#6c8452"/>
+                  </g>
+
+                  <!-- Birds (Visible in Shade & Partial) -->
+                  <g id="canopyBirds" stroke="#2c241b" stroke-width="1.8" fill="none">
+                    <path d="M175 44 Q182 37 189 44 Q196 37 203 44"/>
+                    <path d="M215 72 Q220 67 225 72 Q230 67 235 72"/>
+                  </g>
+
+                  <!-- Coffee Shrubs Understory -->
+                  <g>
+                    <ellipse cx="145" cy="148" rx="28" ry="24" fill="#557346"/>
+                    <circle cx="138" cy="145" r="3" fill="#b53b2b"/><circle cx="152" cy="150" r="3" fill="#b53b2b"/>
+                    <ellipse cx="225" cy="148" rx="30" ry="25" fill="#557346"/>
+                    <circle cx="218" cy="144" r="3" fill="#b53b2b"/><circle cx="232" cy="148" r="3" fill="#b53b2b"/>
+                    <ellipse cx="355" cy="148" rx="28" ry="24" fill="#557346"/>
+                    <circle cx="348" cy="145" r="3" fill="#b53b2b"/><circle cx="362" cy="150" r="3" fill="#b53b2b"/>
+                  </g>
+
+                  <!-- Deep Root Network -->
+                  <g id="rootNetwork" stroke="#d4a359" stroke-width="1.5" fill="none" opacity="0.85">
+                    <path d="M84 175 C72 192, 55 205, 42 214 M84 175 C96 194, 114 205, 130 214"/>
+                    <path d="M294 175 C278 194, 260 205, 245 214 M294 175 C312 192, 330 205, 344 214"/>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Canopy Ecological Metrics Readout -->
+              <div id="canopyReadout">
+                <span id="canopyBadge" class="pill-badge" style="background:var(--sage-mist); color:var(--forest-olive); margin-bottom:8px;">Optimal Ecological Model</span>
+                <h3 id="canopyTitle" style="font-family:var(--font-display); font-size:1.3rem; margin-bottom:8px;">Shade Grown Coffee</h3>
+                <ul id="canopyBullets" style="padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:0.88rem; color:var(--espresso-ink); line-height:1.5;">
+                  <li><strong>Attracts Birds:</strong> Migratory and native birds consume insect pests feeding on coffee leaves and cherries.</li>
+                  <li><strong>Prevents Soil Erosion:</strong> Deep tree roots and fallen leaf litter anchor topsoil on steep slopes.</li>
+                  <li><strong>Slow-Ripened Cherries:</strong> Cooler microclimate yields enhanced flavor complexity with lower caffeine and acidity.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             MODULE 04: CLIMATE CHALLENGES IN UGANDA (2002 VS. +2°C SCENARIO)
+             ==================================================================== -->
+        <section id="view-mod-04" class="atlas-view module-view" aria-label="Module 04: Climate Challenges in Uganda">
+          <div class="module-topbar">
+            <button class="btn-back" data-back-hub type="button">← Back to Hub</button>
+            <div class="module-heading">
+              <span class="section-eyebrow">Module 04 • UNEP Thermal Suitability Projection</span>
+              <h2>Climate Challenges: 2002 Baseline vs. +2°C Temperature Rise</h2>
+            </div>
+            <div class="pill-badge">Source: UNEP • Impact of Temperature Rise on Robusta</div>
+          </div>
+
+          <div class="climate-grid">
+            <!-- Left: Interactive Thermal Scenario Map Comparison -->
+            <div class="panel-card thermal-maps-stage">
+              <div class="panel-title">
+                <span>Robusta Suitability Map Shift</span>
+                <div class="segmented-bar" role="group" aria-label="Climate Map Scenario">
+                  <button class="seg-btn active" data-climate-mode="compare" type="button">Side-by-Side (2002 vs +2°C)</button>
+                  <button class="seg-btn" data-climate-mode="2002" type="button">2002 Baseline</button>
+                  <button class="seg-btn" data-climate-mode="plus2" type="button">+2°C Scenario</button>
+                </div>
+              </div>
+
+              <div id="climateMapsContainer" style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <!-- 2002 Baseline Map -->
+                <div id="map2002Card" style="background:var(--parchment-bg); border:1px solid var(--espresso-hairline); border-radius:12px; padding:12px; text-align:center;">
+                  <strong style="display:block; font-family:var(--font-display); font-size:0.98rem; margin-bottom:6px;">2002 Baseline Temperature</strong>
+                  <svg viewBox="0 0 240 230" width="100%" style="max-height:220px;" role="img" aria-label="Uganda 2002 coffee suitability map">
+                    <!-- Uganda Outer Silhouette (Not Suitable Base) -->
+                    <path d="M68 24 L172 28 L198 62 L212 108 L198 156 L158 178 L112 192 L58 198 L44 166 L60 112 L54 68 Z"
+                          fill="#ffffff" stroke="#3c3226" stroke-width="1.4"/>
+                    <!-- Less Suitable Mid-Band -->
+                    <path d="M64 56 L176 64 L194 114 L176 158 L112 184 L58 184 L54 128 Z"
+                          fill="#c99e57" opacity="0.85"/>
+                    <!-- Broad Suitable Areas in 2002 -->
+                    <path d="M74 88 L166 94 L182 134 L156 164 L96 176 L62 162 L64 122 Z"
+                          fill="#f7c954" stroke="#b38324" stroke-width="0.8"/>
+                  </svg>
+                  <span style="font-size:0.76rem; color:var(--espresso-muted);">Broad central, eastern &amp; western suitability</span>
+                </div>
+
+                <!-- +2°C Increase Map -->
+                <div id="mapPlus2Card" style="background:var(--parchment-bg); border:1px solid var(--espresso-hairline); border-radius:12px; padding:12px; text-align:center;">
+                  <strong style="display:block; font-family:var(--font-display); font-size:0.98rem; color:var(--cherry-crimson); margin-bottom:6px;">+2°C Temperature Increase</strong>
+                  <svg viewBox="0 0 240 230" width="100%" style="max-height:220px;" role="img" aria-label="Uganda +2 degrees Celsius coffee suitability map">
+                    <!-- Uganda Outer Silhouette (Expanded Not Suitable White Zone) -->
+                    <path d="M68 24 L172 28 L198 62 L212 108 L198 156 L158 178 L112 192 L58 198 L44 166 L60 112 L54 68 Z"
+                          fill="#ffffff" stroke="#3c3226" stroke-width="1.4"/>
+                    <!-- Shrunken Less Suitable Buffer -->
+                    <path d="M62 126 L124 134 L188 112 L196 144 L148 168 L74 186 L52 166 Z"
+                          fill="#c99e57" opacity="0.85"/>
+                    <!-- Surviving Highland Refugia Only (Rwenzori SW & Mt Elgon East) -->
+                    <ellipse cx="68" cy="158" rx="16" ry="22" fill="#f7c954" stroke="#b38324" stroke-width="0.8"/>
+                    <ellipse cx="186" cy="126" rx="13" ry="18" fill="#f7c954" stroke="#b38324" stroke-width="0.8"/>
+                  </svg>
+                  <span style="font-size:0.76rem; color:var(--cherry-crimson); font-weight:600;">Lowlands become unsuitable; retreats to highland refugia</span>
+                </div>
+              </div>
+
+              <!-- Legend -->
+              <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:18px; padding-top:6px; font-size:0.78rem; font-weight:600;">
+                <span><i class="legend-dot" style="background:#f7c954; border:1px solid #8a6318;"></i>Suitable Areas</span>
+                <span><i class="legend-dot" style="background:#c99e57;"></i>Less Suitable Areas</span>
+                <span><i class="legend-dot" style="background:#ffffff; border:1px solid #3c3226;"></i>Not Suitable</span>
+              </div>
+            </div>
+
+            <!-- Right: Climate Stressors & Adaptation Protocols -->
+            <div class="panel-card" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+              <div>
+                <h3 class="panel-title">Primary Climate Stressors Affecting Farmers</h3>
+                <p style="font-size:0.84rem; color:var(--espresso-muted); line-height:1.55;">
+                  Surveyed cultivation impacts across Uganda’s Robusta and Arabica belts (Below &amp; Above 1,400m elevation):
+                </p>
+
+                <div class="stress-bar-wrap">
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700;">
+                      <span>Prolonged Drought (Robusta Belt)</span>
+                      <span style="color:var(--cherry-crimson);">94% Affected</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:94%; background:var(--cherry-crimson);"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700;">
+                      <span>Prolonged Drought (Arabica Highlands &gt;1,400m)</span>
+                      <span style="color:var(--bean-amber);">97% Affected</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:97%; background:var(--bean-amber);"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700;">
+                      <span>Rains Not Well Distributed (Arabica)</span>
+                      <span style="color:var(--forest-olive);">81% Affected</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:81%; background:var(--forest-olive);"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700;">
+                      <span>Rains Not Well Distributed (Robusta)</span>
+                      <span style="color:var(--highland-moss);">57% Affected</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:57%; background:var(--highland-moss);"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="background:var(--gold-soft); border:1px solid rgba(196,124,52,0.4); border-radius:10px; padding:12px 14px;">
+                <strong style="font-size:0.82rem; color:var(--espresso-ink); display:block; margin-bottom:4px;">2026 Adaptation Response</strong>
+                <p style="font-size:0.8rem; color:var(--espresso-muted); line-height:1.5;">
+                  Expanding drought-tolerant clonal Robusta varieties (KR1–KR10), shade-tree intercropping, and rainwater harvesting trenches to buffer +2°C thermal stress.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       INTERACTIVE ATLAS STATE & DOMAIN LOGIC
+       ========================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const shell = document.getElementById('atlasShell');
+      const views = {
+        cover: document.getElementById('view-cover'),
+        hub: document.getElementById('view-hub'),
+        'mod-01': document.getElementById('view-mod-01'),
+        'mod-02': document.getElementById('view-mod-02'),
+        'mod-03': document.getElementById('view-mod-03'),
+        'mod-04': document.getElementById('view-mod-04')
+      };
+
+      /* ----------------------------------------------------------------------
+         1. VIEW ROUTER (NO LINEAR SLIDESHOW CONTROLS)
+         ---------------------------------------------------------------------- */
+      function switchView(targetKey) {
+        Object.keys(views).forEach((key) => {
+          views[key].classList.toggle('active', key === targetKey);
+        });
+
+        // Lock viewport strictly on Cover and Hub; allow vertical scroll on Deep-Dive Modules
+        if (targetKey === 'cover' || targetKey === 'hub') {
+          shell.classList.add('is-locked');
+          window.scrollTo(0, 0);
+        } else {
+          shell.classList.remove('is-locked');
+          const inner = document.querySelector('.arch-frame-inner');
+          if (inner) inner.scrollTop = 0;
+        }
+      }
+
+      document.getElementById('btnBeginExploration').addEventListener('click', () => switchView('hub'));
+      document.getElementById('btnBackToCover').addEventListener('click', () => switchView('cover'));
+
+      document.querySelectorAll('[data-open-module]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-open-module');
+          if (views[target]) switchView(target);
+        });
+      });
+
+      document.querySelectorAll('[data-back-hub]').forEach((btn) => {
+        btn.addEventListener('click', () => switchView('hub'));
+      });
+
+      /* ----------------------------------------------------------------------
+         2. HUB INTERACTIVE UGANDA REGIONAL TERROIR MAP
+         ---------------------------------------------------------------------- */
+      const regionData = {
+        central: {
+          title: 'Central Region (Robusta Heartland)',
+          desc: 'Districts: Mukono, Luwero, Mpigi, Masaka • Altitude: 1,000–1,200m • Native Coffea canephora belt.',
+          badge: 'Robusta Zone',
+          badgeBg: 'var(--sage-mist)',
+          badgeColor: 'var(--forest-olive)'
+        },
+        east: {
+          title: 'East Region — Mount Elgon (Bugisu Arabica)',
+          desc: 'Districts: Kapchorwa, Mbale, Sironko • Altitude: 1,500–2,300m • Volcanic slopes renowned for washed & natural Arabica.',
+          badge: 'Arabica Highland',
+          badgeBg: 'var(--gold-soft)',
+          badgeColor: '#7c4a12'
+        },
+        southwest: {
+          title: 'South West Region — Rwenzori Mountains',
+          desc: 'Districts: Kasese, Bushenyi, Kabarole • Altitude: 1,500–2,200m • Snow-fed volcanic soils producing Drugar & specialty Arabica.',
+          badge: 'Arabica & Robusta',
+          badgeBg: 'var(--gold-soft)',
+          badgeColor: '#7c4a12'
+        },
+        northwest: {
+          title: 'North West Region — West Nile Highlands',
+          desc: 'Districts: Zombo, Arua, Nebbi • Altitude: 1,400–1,850m • Cool escarpment microclimate cultivating high-scoring Arabica.',
+          badge: 'Arabica Highland',
+          badgeBg: 'var(--gold-soft)',
+          badgeColor: '#7c4a12'
+        },
+        victoria: {
+          title: 'Lake Victoria Basin (Indigenous Origin)',
+          desc: 'Ssese Islands & Crescent Shores • Altitude: 1,135m • Wild forest cradle where Robusta evolved naturally.',
+          badge: 'Indigenous Cradle',
+          badgeBg: '#dcebed',
+          badgeColor: '#244247'
+        }
+      };
+
+      const regions = document.querySelectorAll('.uganda-region');
+      const readoutTitle = document.getElementById('readoutTitle');
+      const readoutDesc = document.getElementById('readoutDesc');
+      const readoutBadge = document.getElementById('readoutBadge');
+
+      regions.forEach((el) => {
+        const activateRegion = () => {
+          const key = el.getAttribute('data-region');
+          const info = regionData[key];
+          if (!info) return;
+          regions.forEach((r) => r.classList.remove('selected'));
+          el.classList.add('selected');
+          readoutTitle.textContent = info.title;
+          readoutDesc.textContent = info.desc;
+          readoutBadge.textContent = info.badge;
+          readoutBadge.style.background = info.badgeBg;
+          readoutBadge.style.color = info.badgeColor;
+        };
+        el.addEventListener('mouseenter', activateRegion);
+        el.addEventListener('click', activateRegion);
+      });
+
+      /* ----------------------------------------------------------------------
+         3. MODULE 01: TIMELINE ERAS & KPI INTERACTIVITY
+         ---------------------------------------------------------------------- */
+      const eraContent = [
+        {
+          tag: 'Indigenous Heritage',
+          title: 'Indigenous Robusta Coffee Around Lake Victoria',
+          body: 'Coffea canephora (Robusta) grows naturally in Uganda’s tropical rainforests, especially in the humid crescent bordering Lake Victoria. Long before commercial export, Baganda and Ssese Island communities harvested wild forest coffee cherries for ceremonial hospitality and traditional trade.',
+          highlight: 'Uganda is one of the few nations on Earth where Robusta is genuinely indigenous rather than introduced.'
+        },
+        {
+          tag: 'Colonial Agrarian Shift',
+          title: 'Late 1800s & Early 1900s: Commercial Cash Crop Era',
+          body: 'Coffee cultivation in Uganda began commercially under British colonial administration as a cash crop, initially focusing on Nyasaland and Bourbon Arabica seeds before recognizing that indigenous Lake Victoria Robusta was far more resilient to local leaf rust and lowland heat.',
+          highlight: 'Smallholder family plots—rather than foreign estates—became the enduring backbone of Ugandan coffee.'
+        },
+        {
+          tag: 'Post-Independence Policy',
+          title: '1962 Independence & State-Led Economic Growth',
+          body: 'Following Uganda’s independence on October 9, 1962, the government actively encouraged coffee cultivation across central, eastern, and western districts as a primary engine to drive national economic growth, rural infrastructure, and cooperative unions.',
+          highlight: 'Coffee rapidly became Uganda’s premier export commodity, funding schools, roads, and rural cooperatives.'
+        },
+        {
+          tag: '2026 Sector Milestone',
+          title: '1991 Liberalization to 2025/26 Record Harvests',
+          body: 'Market liberalization in 1991 empowered private exporters and specialty washing stations. By the 2025/26 season, Uganda achieved historic production milestones (~8.8 million 60-kg bags) and over $2.2B in export earnings, cementing its standing as Africa’s top coffee exporter.',
+          highlight: 'Over 1.7M–1.8M smallholder households now sustain Uganda’s global 3.5% market share.'
+        }
+      ];
+
+      document.querySelectorAll('.era-node').forEach((node) => {
+        node.addEventListener('click', () => {
+          const idx = Number(node.getAttribute('data-era'));
+          const data = eraContent[idx];
+          document.querySelectorAll('.era-node').forEach((n) => n.classList.remove('active'));
+          node.classList.add('active');
+          document.getElementById('eraTag').textContent = data.tag;
+          document.getElementById('eraTitle').textContent = data.title;
+          document.getElementById('eraBody').textContent = data.body;
+          document.getElementById('eraHighlight').textContent = data.highlight;
+        });
+      });
+
+      const kpiDetails = [
+        {
+          html: '<strong>68% Agricultural Backbone:</strong> Agriculture employs 68% of Uganda’s population, anchoring rural livelihoods and regional food security alongside perennial coffee agroforestry.',
+          tag: 'Sector Backbone'
+        },
+        {
+          html: '<strong>17% Household Reliance (1.7M–1.8M Families):</strong> Roughly 17% of all Ugandan households directly cultivate coffee on average plots of 0.2 to 0.5 hectares.',
+          tag: 'Smallholder Driven'
+        },
+        {
+          html: '<strong>3.5% Global Production Share:</strong> From 5.7M bags exported in 2022 to 8.8M bags produced in 2025/26, Uganda ranks 8th globally and 1st in Africa by export volume.',
+          tag: 'Global Rank #8'
+        },
+        {
+          html: '<strong>85% Robusta / 15% Arabica Mix:</strong> Lowland and mid-altitude Robusta accounts for ~85% of total volume, complemented by high-elevation volcanic Arabica (~15%).',
+          tag: 'Dual-Species Terroir'
+        }
+      ];
+
+      document.querySelectorAll('.kpi-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          const idx = Number(tile.getAttribute('data-kpi'));
+          document.querySelectorAll('.kpi-tile').forEach((t) => t.classList.remove('active'));
+          tile.classList.add('active');
+          document.getElementById('kpiDetailText').innerHTML = kpiDetails[idx].html;
+          document.getElementById('kpiRatioTag').textContent = kpiDetails[idx].tag;
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         4. MODULE 02: ROBUSTA VS ARABICA VIEW SWITCHER
+         ---------------------------------------------------------------------- */
+      const speciesGrid = document.getElementById('speciesGrid');
+      const cardRobusta = document.getElementById('card-robusta');
+      const cardArabica = document.getElementById('card-arabica');
+
+      document.querySelectorAll('[data-spec-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-spec-mode');
+          document.querySelectorAll('[data-spec-mode]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          if (mode === 'both') {
+            speciesGrid.classList.remove('single-focus');
+            cardRobusta.classList.remove('hidden-focus');
+            cardArabica.classList.remove('hidden-focus');
+          } else if (mode === 'robusta') {
+            speciesGrid.classList.add('single-focus');
+            cardRobusta.classList.remove('hidden-focus');
+            cardArabica.classList.add('hidden-focus');
+          } else {
+            speciesGrid.classList.add('single-focus');
+            cardRobusta.classList.add('hidden-focus');
+            cardArabica.classList.remove('hidden-focus');
+          }
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         5. MODULE 03: FLIPPABLE CARDS & SHADE-CANOPY SIMULATOR
+         ---------------------------------------------------------------------- */
+      document.querySelectorAll('.flip-card').forEach((card) => {
+        const toggleFlip = () => card.classList.toggle('flipped');
+        card.addEventListener('click', toggleFlip);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleFlip();
+          }
+        });
+      });
+
+      const canopyStates = {
+        shade: {
+          badge: 'Optimal Ecological Model',
+          badgeBg: 'var(--sage-mist)',
+          badgeColor: 'var(--forest-olive)',
+          title: 'Shade Grown Coffee',
+          bullets: [
+            '<strong>Attracts Birds:</strong> Native birds nest in tall canopy trees and consume insects feeding on coffee.',
+            '<strong>Prevents Soil Erosion:</strong> Multi-tier roots and leaf mulch protect topsoil on slopes.',
+            '<strong>Slow-Ripened Cherries:</strong> Enhanced flavor complexity with lower caffeine and softer acidity.'
+          ],
+          treesOpacity: '1',
+          tree2Opacity: '1',
+          birdsOpacity: '1',
+          sunOpacity: '0.45',
+          rootsOpacity: '0.9'
+        },
+        partial: {
+          badge: 'Balanced Agroforestry',
+          badgeBg: 'var(--gold-soft)',
+          badgeColor: '#7c4a12',
+          title: 'Partially Shaded Coffee',
+          bullets: [
+            '<strong>Dual Yield &amp; Ecology:</strong> Balances commercial cherry volume with moderate canopy cover.',
+            '<strong>Filtered Sunlight:</strong> Intercropped bananas (matooke) and scattered shade trees buffer midday heat.',
+            '<strong>Moderate Soil Protection:</strong> Reduces erosion compared to open monoculture.'
+          ],
+          treesOpacity: '1',
+          tree2Opacity: '0.18',
+          birdsOpacity: '0.65',
+          sunOpacity: '0.75',
+          rootsOpacity: '0.55'
+        },
+        sun: {
+          badge: 'High Ecological Vulnerability',
+          badgeBg: 'var(--cherry-soft)',
+          badgeColor: '#7a2216',
+          title: 'Sun Grown Coffee (Open Monoculture)',
+          bullets: [
+            '<strong>2.5× Soil Erosion:</strong> Exposure to heavy equatorial rain washes away fertile topsoil.',
+            '<strong>Not Resistant to Pests:</strong> Absence of canopy birds increases stem-borer and leaf-rust pressure.',
+            '<strong>Harsher Cup Profile:</strong> Rapid ripening yields higher caffeine, higher acidity, and negative ecological impact.'
+          ],
+          treesOpacity: '0.08',
+          tree2Opacity: '0.08',
+          birdsOpacity: '0',
+          sunOpacity: '1',
+          rootsOpacity: '0.2'
+        }
+      };
+
+      document.querySelectorAll('[data-canopy]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-canopy');
+          const st = canopyStates[key];
+          if (!st) return;
+
+          document.querySelectorAll('[data-canopy]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          const badge = document.getElementById('canopyBadge');
+          badge.textContent = st.badge;
+          badge.style.background = st.badgeBg;
+          badge.style.color = st.badgeColor;
+          document.getElementById('canopyTitle').textContent = st.title;
+          document.getElementById('canopyBullets').innerHTML = st.bullets.map((b) => `<li>${b}</li>`).join('');
+
+          document.getElementById('canopyTrees').style.opacity = st.treesOpacity;
+          document.getElementById('tree2Trunk').style.opacity = st.tree2Opacity;
+          document.getElementById('tree2Crown1').style.opacity = st.tree2Opacity;
+          document.getElementById('tree2Crown2').style.opacity = st.tree2Opacity;
+          document.getElementById('canopyBirds').style.opacity = st.birdsOpacity;
+          document.getElementById('simSun').style.opacity = st.sunOpacity;
+          document.getElementById('rootNetwork').style.opacity = st.rootsOpacity;
+        });
+      });
+
+      /* ----------------------------------------------------------------------
+         6. MODULE 04: CLIMATE SCENARIO VIEW SWITCHER
+         ---------------------------------------------------------------------- */
+      const climateContainer = document.getElementById('climateMapsContainer');
+      const map2002Card = document.getElementById('map2002Card');
+      const mapPlus2Card = document.getElementById('mapPlus2Card');
+
+      document.querySelectorAll('[data-climate-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-climate-mode');
+          document.querySelectorAll('[data-climate-mode]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          if (mode === 'compare') {
+            climateContainer.style.gridTemplateColumns = '1fr 1fr';
+            map2002Card.style.display = 'block';
+            mapPlus2Card.style.display = 'block';
+          } else if (mode === '2002') {
+            climateContainer.style.gridTemplateColumns = '1fr';
+            map2002Card.style.display = 'block';
+            mapPlus2Card.style.display = 'none';
+          } else {
+            climateContainer.style.gridTemplateColumns = '1fr';
+            map2002Card.style.display = 'none';
+            mapPlus2Card.style.display = 'block';
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
