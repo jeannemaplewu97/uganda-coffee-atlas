@@ -1,0 +1,12 @@
+{
+  "background_color": "#f4efe4",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Uganda Coffee Atlas",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Uganda Atlas",
+  "start_url": "/",
+  "theme_color": "#3c3226",
+  "description": "An interactive botanical and agricultural atlas exploring Uganda's coffee regions, Robusta vs. Arabica species, sustainable cultivation, and climate projections."
+}
